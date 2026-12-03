@@ -84,6 +84,43 @@ class GetRepoHealthInput(RepoInput):
     """Input schema for get_repo_health."""
 
 
+class GetCIStatusInput(RepoInput):
+    """Input schema for get_ci_status."""
+
+    branch: str = Field(default="main", description="Branch name to filter workflow runs")
+
+    @field_validator("branch")
+    @classmethod
+    def _validate_branch(cls, value: str) -> str:
+        return _check_git_ref(value, "branch")
+
+
+class FindFailingTestsInput(RepoInput):
+    """Input schema for find_failing_tests."""
+
+    run_id: int = Field(..., ge=1, description="GitHub Actions workflow run ID (>= 1)")
+
+    @field_validator("run_id", mode="before")
+    @classmethod
+    def _reject_bool_run_id(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("must be an integer, not a boolean")
+        return value
+
+
+class PathInput(BaseModel):
+    """Input schema for local read-only code-analysis tools."""
+
+    path: str = Field(default=".", description="Relative or allowed path inside base directory")
+
+    @field_validator("path")
+    @classmethod
+    def _non_empty_path(cls, value: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("path must be a non-empty string")
+        return value
+
+
 # ---------------------------------------------------------------------------
 # Output models
 # ---------------------------------------------------------------------------
@@ -162,3 +199,106 @@ class RepoHealthResponse(BaseModel):
     contributor_count: int = Field(ge=0)
     health_score: int = Field(ge=0, le=100)
     notes: list[str]
+
+
+class WorkflowRunSummary(BaseModel):
+    """Summary of a GitHub Actions workflow run."""
+
+    run_id: int
+    name: str
+    status: str
+    conclusion: str | None = None
+    duration_seconds: int | None = None
+    created_at: str | None = None
+    html_url: str | None = None
+
+
+class CIStatusResponse(BaseModel):
+    """Latest GitHub Actions runs for a repository branch."""
+
+    repo: str
+    branch: str
+    count: int = Field(ge=0)
+    runs: list[WorkflowRunSummary]
+
+
+class FailingTestEntry(BaseModel):
+    """A failing test or job error extracted from CI logs."""
+
+    job_name: str
+    test_name: str
+    error_message: str
+
+
+class FailingTestsResponse(BaseModel):
+    """Extracted failing test details from a failed workflow run."""
+
+    repo: str
+    run_id: int
+    failed_jobs: list[str]
+    failing_tests: list[FailingTestEntry]
+    log_excerpt: str | None = None
+
+
+class FunctionComplexity(BaseModel):
+    """Cyclomatic complexity metric for a single function or method."""
+
+    file: str
+    name: str
+    line: int = Field(ge=1)
+    complexity: int = Field(ge=1)
+    rank: str
+
+
+class ComplexityAnalysisResponse(BaseModel):
+    """Top 10 most complex functions in the analyzed path."""
+
+    path: str
+    files_scanned: int = Field(ge=0)
+    total_functions: int = Field(ge=0)
+    top_functions: list[FunctionComplexity]
+
+
+class UnusedImport(BaseModel):
+    """An unused import detected via AST analysis."""
+
+    file: str
+    line: int = Field(ge=1)
+    name: str
+    module: str | None = None
+
+
+class UnusedFunction(BaseModel):
+    """A top-level function with no detected call sites."""
+
+    file: str
+    line: int = Field(ge=1)
+    name: str
+
+
+class DeadCodeResponse(BaseModel):
+    """Unused imports and functions discovered via Python AST."""
+
+    path: str
+    files_scanned: int = Field(ge=0)
+    unused_imports: list[UnusedImport]
+    unused_functions: list[UnusedFunction]
+
+
+class TodoItem(BaseModel):
+    """A TODO/FIXME/HACK comment location."""
+
+    file: str
+    line: int = Field(ge=1)
+    tag: str
+    text: str
+
+
+class TodoCommentsResponse(BaseModel):
+    """TODO/FIXME/HACK comments discovered under the target path."""
+
+    path: str
+    files_scanned: int = Field(ge=0)
+    count: int = Field(ge=0)
+    truncated: bool = False
+    items: list[TodoItem]

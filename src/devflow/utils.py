@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from devflow.config import get_settings
 
 # Strict GitHub "owner/name" pattern: alphanumeric, hyphens, underscores, dots.
@@ -80,6 +82,16 @@ def format_error(code: str, message: str, details: str | None = None) -> dict[st
     if details:
         payload["error"]["details"] = truncate_text(details, max_chars=500)
     return payload
+
+
+def validation_error_response(exc: ValidationError) -> dict[str, Any]:
+    """Convert a Pydantic ValidationError into a structured error dictionary."""
+    first = exc.errors()[0]
+    field = ".".join(str(part) for part in first.get("loc", ()))
+    msg = first.get("msg", "Invalid input parameter.")
+    detail = f"{field}: {msg}" if field else msg
+    code = f"invalid_{field}" if field in {"repo", "limit", "path"} else "validation_error"
+    return format_error(code, detail)
 
 
 def days_since(iso_timestamp: str, now: datetime | None = None) -> int:

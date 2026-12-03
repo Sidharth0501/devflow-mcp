@@ -29,7 +29,7 @@ from devflow.models import (
     RepoHealthResponse,
     SummarizePullRequestInput,
 )
-from devflow.utils import days_since, format_error
+from devflow.utils import days_since, format_error, validation_error_response
 
 logger = logging.getLogger("devflow.github_tools")
 
@@ -55,16 +55,6 @@ _TEST_FILE_RE = re.compile(
 )
 
 _CONVENTIONAL_PREFIX_RE = re.compile(r"^(feat|fix)(?:\([^)]+\))?!?:\s*(.+)$", re.IGNORECASE)
-
-
-def _validation_error_response(exc: ValidationError) -> dict[str, Any]:
-    """Convert a Pydantic ValidationError into a clean structured tool error."""
-    first = exc.errors()[0]
-    field = ".".join(str(part) for part in first.get("loc", ()))
-    msg = first.get("msg", "Invalid input parameter.")
-    detail = f"{field}: {msg}" if field else msg
-    code = f"invalid_{field}" if field in {"repo", "limit"} else "validation_error"
-    return format_error(code, detail)
 
 
 def _compute_pr_risk_flags(
@@ -134,7 +124,7 @@ async def fetch_open_pull_requests(
     try:
         validated = ListOpenPullRequestsInput(repo=repo, limit=limit)
     except ValidationError as exc:
-        return _validation_error_response(exc)
+        return validation_error_response(exc)
 
     client = github_client or get_shared_github_client()
     path = f"/repos/{validated.repo}/pulls"
@@ -184,7 +174,7 @@ async def fetch_pull_request_summary(
     try:
         validated = SummarizePullRequestInput(repo=repo, pr_number=pr_number)
     except ValidationError as exc:
-        return _validation_error_response(exc)
+        return validation_error_response(exc)
 
     client = github_client or get_shared_github_client()
     pr_path = f"/repos/{validated.repo}/pulls/{validated.pr_number}"
@@ -256,7 +246,7 @@ async def build_changelog(
     try:
         validated = GenerateChangelogInput(repo=repo, from_tag=from_tag, to_tag=to_tag)
     except ValidationError as exc:
-        return _validation_error_response(exc)
+        return validation_error_response(exc)
 
     client = github_client or get_shared_github_client()
     from_ref = quote(validated.from_tag, safe="")
@@ -326,7 +316,7 @@ async def fetch_repo_health(
     try:
         validated = GetRepoHealthInput(repo=repo)
     except ValidationError as exc:
-        return _validation_error_response(exc)
+        return validation_error_response(exc)
 
     client = github_client or get_shared_github_client()
     base = f"/repos/{validated.repo}"

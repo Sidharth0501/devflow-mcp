@@ -107,7 +107,7 @@ class GitHubClient:
         if self._external_client is not None:
             return self._external_client
         if self._owned_client is None:
-            self._owned_client = httpx.AsyncClient(timeout=15.0)
+            self._owned_client = httpx.AsyncClient(timeout=15.0, follow_redirects=True)
         return self._owned_client
 
     def _build_headers(self, accept: str = "application/vnd.github+json") -> dict[str, str]:
