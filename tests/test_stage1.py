@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from devflow.config import Settings
+from devflow.github_client import GitHubClient
 from devflow.server import mcp
 from devflow.tools.github_tools import fetch_open_pull_requests
 from devflow.utils import resolve_safe_path, truncate_text, validate_repo
@@ -103,9 +104,10 @@ async def test_list_open_pull_requests_success() -> None:
 
     transport = httpx.MockTransport(handler)
     settings = Settings(github_token="test-token")
-    async with httpx.AsyncClient(transport=transport) as client:
+    async with httpx.AsyncClient(transport=transport) as http_client:
+        gh_client = GitHubClient(settings=settings, http_client=http_client)
         result = await fetch_open_pull_requests(
-            "octocat/hello-world", limit=5, settings=settings, http_client=client
+            "octocat/hello-world", limit=5, github_client=gh_client
         )
 
     assert result["repo"] == "octocat/hello-world"
