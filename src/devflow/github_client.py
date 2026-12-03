@@ -87,6 +87,11 @@ class GitHubClient:
         self._cache: dict[tuple[str, tuple[tuple[str, Any], ...]], _CacheEntry] = {}
         self.last_rate_limit: RateLimitInfo | None = None
 
+    @property
+    def settings(self) -> Settings:
+        """Return the active Settings for this client."""
+        return self._settings
+
     async def __aenter__(self) -> GitHubClient:
         return self
 

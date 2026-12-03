@@ -282,7 +282,10 @@ async def fetch_failing_tests(
             combined_excerpt_parts.append(f"=== {job_name} ===\n{result[-2000:]}")
 
     log_excerpt = (
-        truncate_text("\n\n".join(combined_excerpt_parts))
+        truncate_text(
+            "\n\n".join(combined_excerpt_parts),
+            max_chars=client.settings.max_output_chars,
+        )
         if combined_excerpt_parts
         else None
     )
